@@ -1,0 +1,15 @@
+{
+  "name": "ghost-snake",
+  "version": "1.0.0",
+  "description": "Multiplayer snake where other players are see-through ghosts you can pass through.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

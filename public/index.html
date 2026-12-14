@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ghost Snake</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;600&display=swap">
+<style>
+:root{--bg:#f1eff8;--panel:#fff;--ink:#1d1a33;--mute:#6b6788;--line:#d9d5ec;--you:#0aa387;--apple:#e63950;--board:#e4e0f3;--board2:#ebe8f7;--lava:rgba(230,57,80,.28);--accent:#5b3fd6}
+@media (prefers-color-scheme:dark){:root{--bg:#14121f;--panel:#1f1b33;--ink:#ece9ff;--mute:#9a95bd;--line:#332e52;--you:#7cf2d4;--apple:#ff4d5e;--board:#1a1730;--board2:#1e1a38;--lava:rgba(255,77,94,.3);--accent:#a99bff;color-scheme:dark}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'DM Sans',system-ui,sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:20px 16px 40px}
+h1{font:800 clamp(28px,7vw,44px)/1.05 'Unbounded',system-ui,sans-serif;margin:8px 0 6px;letter-spacing:-.02em}
+h1 span{opacity:.4}
+.sub{color:var(--mute);margin:0 0 20px;max-width:52ch}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+input,button{font:inherit;color:inherit}
+input{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:170px}
+.chip{background:transparent;border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:600}
+.srv{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px}
+.srv b{font-weight:600}.srv small{color:var(--mute);grid-column:1}
+.srv button{grid-row:1/3;grid-column:2}
+.btn{background:var(--you);color:#06231d;border:0;border-radius:10px;padding:9px 18px;font-weight:600;cursor:pointer}
+.btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.modes{display:grid;gap:8px;margin:18px 0 0;color:var(--mute);font-size:14px}
+.modes b{color:var(--ink)}
+#game{display:none}
+.hud{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:10px;flex-wrap:wrap}
+.stat{font:800 28px/1 'Unbounded',system-ui,sans-serif}
+.stat small{display:block;font:400 13px 'DM Sans',sans-serif;color:var(--mute);margin-top:4px}
+.lb{font-size:13px;min-width:150px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+.lb div{display:flex;justify-content:space-between;gap:14px}.lb .me{color:var(--you);font-weight:600}
+.wrap{position:relative}
+canvas{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line);touch-action:none}
+.over{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,8,25,.72);border-radius:14px;color:#fff;text-align:center;padding:16px}
+.over h2{font:800 28px 'Unbounded',system-ui,sans-serif;margin:0}
+.hint{color:var(--mute);font-size:13px;margin-top:10px}
+html,body{overscroll-behavior:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+#game,.srv small,.hud{-webkit-user-select:none;user-select:none}
+main{padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+input{font-size:16px}
+.hud .btn{padding:7px 14px;font-size:14px}
+.pad{display:none;grid-template-columns:repeat(3,68px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center;margin:14px auto 0}
+.pad button{background:var(--panel);border:1px solid var(--line);border-radius:14px;font-size:24px;touch-action:manipulation;cursor:pointer}
+.pad button:active{background:var(--accent);color:var(--bg)}
+.pad .u{grid-column:2}.pad .l{grid-column:1;grid-row:2}.pad .dn{grid-column:2;grid-row:2}.pad .r{grid-column:3;grid-row:2}
+@media (pointer:coarse){.pad{display:grid}.kbd{display:none}}
+@media (max-width:520px){main{padding-left:10px;padding-right:10px}.lb{min-width:0;flex:1}.stat{font-size:24px}.srv{padding:10px 12px}}
+@media (orientation:landscape) and (max-height:520px){
+ canvas{width:auto;max-width:100%;max-height:calc(100vh - 120px);margin:0 auto}
+ .wrap{width:fit-content;max-width:100%;margin:0 auto}
+ .pad{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom,0px));right:12px;margin:0;opacity:.85}
+}
+</style>
+</head>
+<body>
+<main>
+<section id="menu">
+<h1>Ghost Snake<span>.</span></h1>
+<p class="sub">Eat apples, grow longer, survive. Other players are see-through ghosts, so you can slide right through them. Only walls and your own tail can end you.</p>
+<div class="row"><label for="nick">Nickname</label><input id="nick" maxlength="12" value="Player" autocomplete="off"></div>
+<div class="row" id="filters" role="group" aria-label="Filter by game mode"></div>
+<div id="list">Loading servers…</div>
+<div class="modes" id="modeInfo"></div>
+</section>
+<section id="game">
+<div class="hud">
+<div class="stat"><span id="sc">0</span><small id="info"></small><button class="btn alt" id="leave" style="margin-top:8px">Servers</button></div>
+<div class="lb" id="lb"></div>
+</div>
+<div class="wrap"><canvas id="cv"></canvas>
+<div class="over" id="over"><h2 id="oh">Game over</h2><div id="res"></div><div class="row" style="justify-content:center;margin:0"><button class="btn" id="again">Play again</button><button class="btn alt" id="back" style="color:#fff;border-color:#fff6">Servers</button></div></div></div>
+<div class="pad" id="pad" aria-label="Steering pad"><button class="u" data-x="0" data-y="-1" aria-label="Up">▲</button><button class="l" data-x="-1" data-y="0" aria-label="Left">◀</button><button class="dn" data-x="0" data-y="1" aria-label="Down">▼</button><button class="r" data-x="1" data-y="0" aria-label="Right">▶</button></div>
+<p class="hint"><span class="kbd">Arrow keys or WASD to steer. Esc returns to servers.</span> On a phone, swipe on the board or use the pad.</p>
+</section>
+</main>
+<script>
+const MODE_INFO={classic:'Walls are deadly. Eat, grow, don’t bite your tail.',wrap:'No walls. Leave one side and appear on the other.',rush:'Every apple makes you faster. Walls are deadly.',shrink:'The edges turn to lava over time. Stay inside.'};
+const $=id=>document.getElementById(id);
+const cv=$('cv'),cx=cv.getContext('2d'),CS=20;
+let filter='all',servers=[],modes={},ws,room,myId,state,inGame=false,leaving=false,pollT;
+let best={};try{best=JSON.parse(localStorage.getItem('ghostSnakeBest')||'{}')}catch(e){}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function poll(){
+ try{const r=await fetch('/api/servers');const d=await r.json();servers=d.servers;modes=d.modes;renderMenu()}
+ catch(e){$('list').textContent='Can’t reach the server. Is it running?'}
+}
+function renderMenu(){
+ const f=$('filters');f.innerHTML='';
+ [['all','All modes'],...Object.entries(modes).map(([k,m])=>[k,m.name])].forEach(([k,n])=>{
+  const b=document.createElement('button');b.className='chip';b.textContent=n;b.setAttribute('aria-pressed',filter===k);
+  b.onclick=()=>{filter=k;renderMenu()};f.appendChild(b)});
+ const l=$('list');l.innerHTML='';
+ servers.filter(s=>filter==='all'||s.mode===filter).forEach(s=>{
+  const d=document.createElement('div');d.className='srv';
+  d.innerHTML='<b>'+esc(s.name)+'</b><small>'+esc(s.modeName)+' · '+s.count+'/'+s.max+' players · best '+(best[s.id]||0)+'</small>';
+  const b=document.createElement('button');b.className='btn';b.textContent=s.count>=s.max?'Full':'Join';b.disabled=s.count>=s.max;b.onclick=()=>join(s);d.appendChild(b);l.appendChild(d)});
+ $('modeInfo').innerHTML=Object.entries(modes).map(([k,m])=>'<div><b>'+esc(m.name)+'.</b> '+esc(MODE_INFO[k]||'')+'</div>').join('');
+}
+
+function showMenu(){
+ leaving=true;if(ws)ws.close();inGame=false;state=null;
+ $('game').style.display='none';$('menu').style.display='block';
+ poll();clearInterval(pollT);pollT=setInterval(poll,3000);
+}
+function join(s){
+ clearInterval(pollT);leaving=false;room=s;state=null;
+ ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')+location.host);
+ ws.onopen=()=>ws.send(JSON.stringify({t:'join',room:s.id,name:$('nick').value}));
+ ws.onmessage=e=>{
+  const m=JSON.parse(e.data);
+  if(m.t==='j'){myId=m.id;room={...room,W:m.W,H:m.H,modeName:m.modeName,name:m.name};
+   cv.width=m.W*CS;cv.height=m.H*CS;inGame=true;
+   $('menu').style.display='none';$('game').style.display='block';$('over').style.display='none'}
+  else if(m.t==='s'){state=m;draw();hud()}
+  else if(m.t==='dead'){
+   if(m.score>(best[room.id]||0)){best[room.id]=m.score;try{localStorage.setItem('ghostSnakeBest',JSON.stringify(best))}catch(e){}}
+   $('oh').textContent='Game over';$('again').style.display='';
+   $('res').innerHTML='Score <b>'+m.score+'</b> · Length <b>'+m.len+'</b><br>Best on '+esc(room.name)+': <b>'+best[room.id]+'</b>';
+   $('over').style.display='flex'}
+  else if(m.t==='full'){alert('That server is full.');showMenu()}
+ };
+ ws.onclose=()=>{
+  if(leaving||!inGame)return;
+  $('oh').textContent='Connection lost';$('again').style.display='none';$('res').textContent='The server stopped responding.';$('over').style.display='flex'};
+}
+
+function draw(){
+ if(!state)return;
+ const st=getComputedStyle(document.documentElement),bd=state.m,W=room.W,H=room.H;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  cx.fillStyle=(x+y)%2?st.getPropertyValue('--board2'):st.getPropertyValue('--board');
+  cx.fillRect(x*CS,y*CS,CS,CS);
+  if(room.mode==='shrink'&&(x<bd||y<bd||x>W-1-bd||y>H-1-bd)){cx.fillStyle=st.getPropertyValue('--lava');cx.fillRect(x*CS,y*CS,CS,CS)}}
+ const ap=st.getPropertyValue('--apple');
+ for(const a of state.a){
+  cx.fillStyle=ap;cx.beginPath();cx.arc(a[0]*CS+CS/2,a[1]*CS+CS/2+1,CS*.38,0,7);cx.fill();
+  cx.fillStyle='#5fd16b';cx.beginPath();cx.ellipse(a[0]*CS+CS/2+3,a[1]*CS+4,3.5,2,-.6,0,7);cx.fill()}
+ const order=[...state.p].sort((a,b)=>(a[0]===myId?1:0)-(b[0]===myId?1:0));
+ for(const [id,name,col,score,dx,dy,flat] of order){
+  const me=id===myId,color=me?st.getPropertyValue('--you').trim():col;
+  const body=[];for(let i=0;i<flat.length;i+=2)body.push({x:flat[i],y:flat[i+1]});
+  cx.save();cx.globalAlpha=me?1:.38;
+  if(!me){cx.shadowColor=color;cx.shadowBlur=10}
+  cx.fillStyle=color;
+  body.forEach((c,i)=>{
+   cx.beginPath();cx.arc(c.x*CS+CS/2,c.y*CS+CS/2,i===0?CS/2-1:CS/2-3,0,7);cx.fill();
+   if(i>0){const n=body[i-1];if(Math.abs(n.x-c.x)<=1&&Math.abs(n.y-c.y)<=1)cx.fillRect(Math.min(c.x,n.x)*CS+3,Math.min(c.y,n.y)*CS+3,(Math.abs(n.x-c.x)+1)*CS-6,(Math.abs(n.y-c.y)+1)*CS-6)}});
+  const h=body[0],ex=dy?4:0,ey=dx?4:0;
+  cx.shadowBlur=0;cx.fillStyle='#fff';
+  for(const s of[-1,1]){cx.beginPath();cx.arc(h.x*CS+CS/2+dx*3+s*ex,h.y*CS+CS/2+dy*3+s*ey,2.6,0,7);cx.fill()}
+  cx.fillStyle='#111';
+  for(const s of[-1,1]){cx.beginPath();cx.arc(h.x*CS+CS/2+dx*4+s*ex,h.y*CS+CS/2+dy*4+s*ey,1.2,0,7);cx.fill()}
+  cx.restore();
+  if(!me){cx.save();cx.globalAlpha=.6;cx.fillStyle='#fff';cx.font='10px DM Sans,sans-serif';cx.textAlign='center';cx.fillText(name,h.x*CS+CS/2,h.y*CS-3);cx.restore()}
+ }
+}
+
+function hud(){
+ const mine=state.p.find(p=>p[0]===myId);
+ $('sc').textContent=mine?mine[3]:0;
+ $('info').textContent=room.name+' · '+room.modeName+(mine?' · length '+(mine[6].length/2):'')+' · '+state.p.length+' online';
+ $('lb').innerHTML=[...state.p].sort((a,b)=>b[3]-a[3]).slice(0,5).map(p=>'<div class="'+(p[0]===myId?'me':'')+'"><span>'+esc(p[1])+'</span><span>'+p[3]+'</span></div>').join('');
+}
+
+function turn(d){if(inGame&&ws&&ws.readyState===1)ws.send(JSON.stringify({t:'d',x:d.x,y:d.y}))}
+const KEYS={ArrowUp:{x:0,y:-1},w:{x:0,y:-1},ArrowDown:{x:0,y:1},s:{x:0,y:1},ArrowLeft:{x:-1,y:0},a:{x:-1,y:0},ArrowRight:{x:1,y:0},d:{x:1,y:0}};
+addEventListener('keydown',e=>{
+ if(e.target.tagName==='INPUT')return;
+ const d=KEYS[e.key]||KEYS[e.key.toLowerCase()];
+ if(d&&inGame){e.preventDefault();turn(d)}
+ else if(e.key==='Escape'&&inGame)showMenu();
+});
+let t0;
+cv.addEventListener('touchstart',e=>{t0=e.touches[0]},{passive:true});
+cv.addEventListener('touchmove',e=>{
+ e.preventDefault();if(!t0)return;
+ const t=e.touches[0],dx=t.clientX-t0.clientX,dy=t.clientY-t0.clientY;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+ turn(Math.abs(dx)>Math.abs(dy)?{x:Math.sign(dx),y:0}:{x:0,y:Math.sign(dy)});
+ t0=t;
+},{passive:false});
+cv.addEventListener('touchend',()=>{t0=null});
+document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{
+ e.preventDefault();turn({x:+b.dataset.x,y:+b.dataset.y});if(navigator.vibrate)navigator.vibrate(8)}));
+$('leave').onclick=showMenu;
+$('again').onclick=()=>{$('over').style.display='none';ws.send(JSON.stringify({t:'r'}))};
+$('back').onclick=showMenu;
+poll();pollT=setInterval(poll,3000);
+</script>
+</body>
+</html>
